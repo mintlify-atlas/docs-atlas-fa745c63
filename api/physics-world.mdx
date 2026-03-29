@@ -1,0 +1,365 @@
+---
+title: "Physics world"
+description: "Trace against the physics world and manipulate physics bodies using PhysicsWorld, PhysicsTraceBuilder, PhysicsTraceResult, and PhysicsBody."
+---
+
+The physics world is accessed through `Scene.PhysicsWorld` (or `Game.PhysicsTrace` for scene-level traces). Use `PhysicsWorld.Trace` to build and run queries against the world, then read the result from `PhysicsTraceResult`.
+
+## PhysicsWorld
+
+`PhysicsWorld` represents the physics simulation for a scene. You rarely construct one yourself — the active scene provides one automatically.
+
+```csharp
+var world = Scene.PhysicsWorld;
+```
+
+### Properties
+
+<ParamField path="Gravity" type="Vector3">
+  The gravitational acceleration applied to all dynamic bodies. Default is `(0, 0, -800)` (Source engine units).
+</ParamField>
+
+<ParamField path="AirDensity" type="float">
+  Air density used for drag calculations on dynamic bodies.
+</ParamField>
+
+<ParamField path="SleepingEnabled" type="bool">
+  When `true`, bodies that have been inactive for a while are put to sleep to save CPU. Default is `true`.
+</ParamField>
+
+<ParamField path="SubSteps" type="int">
+  Number of physics sub-steps executed per simulation tick. Increase to reduce tunnelling at the cost of performance. Default is `1`.
+</ParamField>
+
+<ParamField path="SimulationMode" type="PhysicsSimulationMode">
+  Controls collision detection mode. `Discrete` is faster; `Continuous` prevents fast-moving bodies from tunnelling through thin geometry.
+</ParamField>
+
+<ParamField path="Trace" type="PhysicsTraceBuilder">
+  Returns a new `PhysicsTraceBuilder` targeting this world. Use it to construct and run trace queries.
+</ParamField>
+
+<ParamField path="Bodies" type="IEnumerable<PhysicsBody>">
+  All valid physics bodies currently in this world.
+</ParamField>
+
+### Gravity example
+
+```csharp
+// Zero gravity
+Scene.PhysicsWorld.Gravity = Vector3.Zero;
+
+// Low gravity
+Scene.PhysicsWorld.Gravity = new Vector3( 0, 0, -200 );
+```
+
+---
+
+## PhysicsTraceBuilder
+
+`PhysicsTraceBuilder` is a fluent builder for constructing physics queries. Obtain one from `PhysicsWorld.Trace`, chain shape and filter methods, then call `Run()` or `RunAll()`.
+
+### Shape methods
+
+<ParamField path="Ray(Vector3 from, Vector3 to)" type="PhysicsTraceBuilder">
+  Cast an infinitely thin ray from `from` to `to`.
+</ParamField>
+
+<ParamField path="Ray(Ray ray, float distance)" type="PhysicsTraceBuilder">
+  Cast a ray from a `Ray` struct up to `distance` units.
+</ParamField>
+
+<ParamField path="Sphere(float radius, Vector3 from, Vector3 to)" type="PhysicsTraceBuilder">
+  Sweep a sphere of `radius` from `from` to `to`.
+</ParamField>
+
+<ParamField path="Sphere(float radius, Ray ray, float distance)" type="PhysicsTraceBuilder">
+  Sweep a sphere along a `Ray` up to `distance` units.
+</ParamField>
+
+<ParamField path="Box(Vector3 extents, Vector3 from, Vector3 to)" type="PhysicsTraceBuilder">
+  Sweep an axis-aligned box with the given `extents` (half-sizes) from `from` to `to`.
+</ParamField>
+
+<ParamField path="Box(BBox bbox, Vector3 from, Vector3 to)" type="PhysicsTraceBuilder">
+  Sweep an axis-aligned box defined by a `BBox` from `from` to `to`.
+</ParamField>
+
+<ParamField path="Capsule(Capsule capsule, Vector3 from, Vector3 to)" type="PhysicsTraceBuilder">
+  Sweep a capsule from `from` to `to`.
+</ParamField>
+
+<ParamField path="Capsule(Capsule capsule, Ray ray, float distance)" type="PhysicsTraceBuilder">
+  Sweep a capsule along a `Ray` up to `distance` units.
+</ParamField>
+
+### Filter methods
+
+<ParamField path="IgnoreStatic()" type="PhysicsTraceBuilder">
+  Exclude static (immovable) physics objects from the query.
+</ParamField>
+
+<ParamField path="IgnoreDynamic()" type="PhysicsTraceBuilder">
+  Exclude dynamic physics bodies from the query.
+</ParamField>
+
+<ParamField path="IgnoreKeyframed()" type="PhysicsTraceBuilder">
+  Exclude keyframed bodies (moved by code, not simulation) from the query.
+</ParamField>
+
+<ParamField path="HitTriggers()" type="PhysicsTraceBuilder">
+  Include trigger volumes in the query in addition to solid geometry.
+</ParamField>
+
+<ParamField path="HitTriggersOnly()" type="PhysicsTraceBuilder">
+  Return only trigger volume hits, ignoring solid geometry.
+</ParamField>
+
+### Execution methods
+
+<ParamField path="Run()" type="PhysicsTraceResult">
+  Execute the trace and return the first (closest) hit.
+</ParamField>
+
+<ParamField path="RunAll()" type="PhysicsTraceResult[]">
+  Execute the trace and return all hits, sorted by distance.
+</ParamField>
+
+<ParamField path="RunAgainstCapsule(Capsule capsule, Transform transform)" type="PhysicsTraceResult">
+  Run the trace against a specific capsule at a given transform, ignoring all other physics objects.
+</ParamField>
+
+<ParamField path="RunAgainstSphere(Sphere sphere, Transform transform)" type="PhysicsTraceResult">
+  Run the trace against a specific sphere at a given transform.
+</ParamField>
+
+<ParamField path="RunAgainstBBox(BBox box, Transform transform)" type="PhysicsTraceResult">
+  Run the trace against a specific bounding box at a given transform.
+</ParamField>
+
+---
+
+## PhysicsTraceResult
+
+`PhysicsTraceResult` is returned by `Run()` and `RunAll()`. Always check `Hit` before reading geometry data.
+
+### Fields
+
+<ResponseField name="Hit" type="bool" required>
+  `true` if the trace hit something. Always check this before reading any hit data.
+</ResponseField>
+
+<ResponseField name="StartedSolid" type="bool">
+  `true` if the trace origin was already inside a solid object.
+</ResponseField>
+
+<ResponseField name="HitPosition" type="Vector3">
+  World-space position where the trace first intersected geometry.
+</ResponseField>
+
+<ResponseField name="StartPosition" type="Vector3">
+  World-space origin of the trace.
+</ResponseField>
+
+<ResponseField name="EndPosition" type="Vector3">
+  World-space end position of the trace (the hit point, or the target if there was no hit).
+</ResponseField>
+
+<ResponseField name="Normal" type="Vector3">
+  Surface normal at the hit point, pointing away from the hit surface.
+</ResponseField>
+
+<ResponseField name="Distance" type="float">
+  Distance between `StartPosition` and `EndPosition`.
+</ResponseField>
+
+<ResponseField name="Fraction" type="float">
+  A value in `[0..1]` indicating how far along the trace the hit occurred. `1.0` means no hit.
+</ResponseField>
+
+<ResponseField name="Body" type="PhysicsBody">
+  The physics body that was hit, or `null` if the trace hit world geometry.
+</ResponseField>
+
+<ResponseField name="Shape" type="PhysicsShape">
+  The specific physics shape that was hit.
+</ResponseField>
+
+<ResponseField name="Surface" type="Surface">
+  The physical material properties of the hit surface (footstep sounds, impact effects, etc.).
+</ResponseField>
+
+<ResponseField name="Tags" type="string[]">
+  Tags applied to the hit shape's physics layer.
+</ResponseField>
+
+<ResponseField name="Triangle" type="int">
+  Triangle index of the hit mesh shape. `-1` for non-mesh shapes.
+</ResponseField>
+
+<ResponseField name="GameObject" type="GameObject">
+  Convenience accessor. Returns `Body?.GameObject` — the `GameObject` associated with the hit body.
+</ResponseField>
+
+---
+
+## PhysicsBody
+
+`PhysicsBody` represents a single rigid body in the physics world. Obtain one from `PhysicsTraceResult.Body`, from a `Rigidbody` component, or create one manually.
+
+### Motion properties
+
+<ParamField path="Velocity" type="Vector3">
+  Linear velocity of the body in world space. Get or set directly.
+</ParamField>
+
+<ParamField path="AngularVelocity" type="Vector3">
+  Angular velocity of the body in world space (radians per second around each axis). Get or set directly.
+</ParamField>
+
+<ParamField path="Mass" type="float">
+  Mass of the body in kilograms. Affects how forces change velocity.
+</ParamField>
+
+<ParamField path="GravityEnabled" type="bool">
+  Whether gravity is applied to this body. Default is `true`.
+</ParamField>
+
+<ParamField path="GravityScale" type="float">
+  Multiplier applied to the world gravity for this body. `2.0` is double gravity.
+</ParamField>
+
+<ParamField path="LinearDamping" type="float">
+  Coefficient of linear drag — how quickly the body decelerates on its own.
+</ParamField>
+
+<ParamField path="AngularDamping" type="float">
+  Coefficient of rotational drag.
+</ParamField>
+
+<ParamField path="BodyType" type="PhysicsBodyType">
+  Movement type: `Static`, `Keyframed`, or `Dynamic`.
+</ParamField>
+
+<ParamField path="Sleeping" type="bool">
+  Get or set the sleep state. Set to `false` to wake the body from sleep.
+</ParamField>
+
+### Force methods
+
+<ParamField path="ApplyForce(Vector3 force)" type="void">
+  Apply a continuous force at the center of mass. Force is scaled by the physics timestep, so this is appropriate for forces applied every tick (engines, wind, etc.).
+</ParamField>
+
+<ParamField path="ApplyForceAt(Vector3 position, Vector3 force)" type="void">
+  Apply a continuous force at a world-space position. Can impart angular velocity.
+</ParamField>
+
+<ParamField path="ApplyImpulse(Vector3 impulse)" type="void">
+  Apply an instantaneous impulse at the center of mass. Appropriate for one-shot events like bullet impacts or jumps.
+</ParamField>
+
+<ParamField path="ApplyImpulseAt(Vector3 position, Vector3 velocity)" type="void">
+  Apply an instantaneous impulse at a world-space position.
+</ParamField>
+
+<ParamField path="ApplyAngularImpulse(Vector3 impulse)" type="void">
+  Apply an instantaneous angular impulse (spin kick).
+</ParamField>
+
+<ParamField path="ApplyTorque(Vector3 force)" type="void">
+  Apply a continuous torque (rotational force) scaled by the physics timestep.
+</ParamField>
+
+### Utility methods
+
+<ParamField path="GetVelocityAtPoint(Vector3 point)" type="Vector3">
+  Returns the world-space velocity at a specific point on the body, accounting for both linear and angular velocity. Useful for ragdoll and contact calculations.
+</ParamField>
+
+<ParamField path="SmoothMove(Vector3 position, float timeToArrive, float timeDelta)" type="void">
+  Move the body toward `position` using velocity damping over `timeToArrive` seconds. Works well for grabbed objects and kinematic movement.
+</ParamField>
+
+<ParamField path="FindClosestPoint(Vector3 point)" type="Vector3">
+  Returns the nearest point on the surface of the body to the given world-space position.
+</ParamField>
+
+<ParamField path="GetBounds()" type="BBox">
+  Returns the axis-aligned world-space bounding box of the body.
+</ParamField>
+
+---
+
+## Practical examples
+
+<Tabs>
+  <Tab title="Raycast">
+    ```csharp
+    // Basic raycast from camera forward
+    var ray = Scene.Camera.ScreenPixelToRay( Screen.Size / 2f );
+    var result = Scene.PhysicsWorld.Trace
+        .Ray( ray, 2000f )
+        .Run();
+
+    if ( result.Hit )
+    {
+        Log.Info( $"Hit {result.Body?.GameObject?.Name} at {result.HitPosition}" );
+        Log.Info( $"Surface: {result.Surface?.ResourceName}" );
+    }
+    ```
+  </Tab>
+  <Tab title="Sphere sweep">
+    ```csharp
+    // Sweep a sphere to check for nearby players
+    var hits = Scene.PhysicsWorld.Trace
+        .Sphere( 64f, WorldPosition, WorldPosition + Vector3.Down * 200f )
+        .RunAll();
+
+    foreach ( var hit in hits )
+    {
+        var player = hit.Body?.GameObject?.Components.Get<PlayerController>();
+        if ( player is not null )
+        {
+            player.TakeDamage( 50f );
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="Box sweep">
+    ```csharp
+    // Overlap check using a box
+    var extents = new Vector3( 32, 32, 32 );
+    var result = Scene.PhysicsWorld.Trace
+        .Box( extents, WorldPosition, WorldPosition )
+        .IgnoreStatic()
+        .Run();
+
+    if ( result.Hit )
+        Log.Info( "Something is in the box" );
+    ```
+  </Tab>
+  <Tab title="Apply forces">
+    ```csharp
+    // Explode — apply an impulse to all nearby bodies
+    var center = WorldPosition;
+    var radius = 256f;
+    var force = 1500f;
+
+    foreach ( var body in Scene.PhysicsWorld.Bodies )
+    {
+        var delta = body.Position - center;
+        var distance = delta.Length;
+
+        if ( distance > radius ) continue;
+
+        var falloff = 1f - (distance / radius);
+        body.ApplyImpulse( delta.Normal * force * falloff );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+When checking what was hit you often only need `result.Body?.GameObject` to get the `GameObject`. If the hit body belongs to the world (static map geometry), `Body` will be non-null but `Body.GameObject` may be `null`.
+</Note>

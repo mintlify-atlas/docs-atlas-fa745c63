@@ -1,0 +1,544 @@
+---
+title: "Graphics"
+description: "Low-level rendering with the Graphics static class, RenderAttributes, ComputeShader, and GpuBuffer."
+---
+
+The `Graphics` static class provides direct access to the GPU rendering pipeline. You use it inside component render callbacks (`OnRenderObject`, `PostProcess`, etc.) where a render context is active. For GPU compute work outside the render pipeline, use `ComputeShader` and `GpuBuffer`.
+
+<Warning>
+`Graphics` methods (except `FlushGPU`) must be called from within an active render scope. Calling them outside a render callback throws an exception.
+</Warning>
+
+---
+
+## Graphics static class
+
+### State properties
+
+<ResponseField name="IsActive" type="bool">
+  `true` when a render scope is active and `Graphics` methods are safe to call.
+</ResponseField>
+
+<ResponseField name="Viewport" type="Rect">
+  The current render viewport in pixel coordinates. Get or set to change the rendering region.
+</ResponseField>
+
+<ResponseField name="Attributes" type="RenderAttributes">
+  The current render context's attribute set. Values set here are forwarded to the active material/shader for the duration of the current render scope.
+</ResponseField>
+
+<ResponseField name="CameraTransform" type="Transform">
+  The world-space transform of the camera rendering the current view.
+</ResponseField>
+
+<ResponseField name="CameraPosition" type="Vector3">
+  World-space position of the rendering camera. Shorthand for `CameraTransform.Position`.
+</ResponseField>
+
+<ResponseField name="FieldOfView" type="float">
+  Horizontal field of view of the current camera, in degrees.
+</ResponseField>
+
+<ResponseField name="LayerType" type="SceneLayerType">
+  The current rendering layer (opaque, translucent, shadow, etc.). Use this to branch behaviour inside multi-pass shaders.
+</ResponseField>
+
+<ResponseField name="RenderTarget" type="RenderTarget">
+  Get or set the active render target. Setting this binds the target and updates the viewport to match.
+</ResponseField>
+
+### Drawing methods
+
+#### Graphics.Draw
+
+Draw a mesh from a vertex buffer with an optional index buffer.
+
+<ParamField path="vertices" type="Span<Vertex>" required>
+  Vertex data to draw.
+</ParamField>
+
+<ParamField path="vertCount" type="int" required>
+  Number of vertices to use from the span.
+</ParamField>
+
+<ParamField path="material" type="Material" required>
+  The material (shader) to render with.
+</ParamField>
+
+<ParamField path="attributes" type="RenderAttributes">
+  Attribute overrides for this draw. Defaults to `Graphics.Attributes`.
+</ParamField>
+
+<ParamField path="primitiveType" type="PrimitiveType">
+  Primitive topology. Default is `Triangles`.
+</ParamField>
+
+```csharp
+var vertices = new List<Vertex>();
+// ... populate vertices ...
+Graphics.Draw( vertices, vertices.Count, Material.Load( "materials/my_material.vmat" ) );
+```
+
+#### Graphics.DrawQuad
+
+Draw a 2D screen-space quad.
+
+<ParamField path="rect" type="Rect" required>
+  Screen rectangle in pixels.
+</ParamField>
+
+<ParamField path="material" type="Material" required>
+  Material to render.
+</ParamField>
+
+<ParamField path="color" type="Color" required>
+  Tint color applied to the quad.
+</ParamField>
+
+```csharp
+Graphics.DrawQuad(
+    new Rect( 100, 100, 256, 256 ),
+    Material.Load( "materials/hud_element.vmat" ),
+    Color.White
+);
+```
+
+#### Graphics.Blit
+
+Draw a full-screen quad using a screen-space material. Useful for post-processing passes.
+
+<ParamField path="material" type="Material" required>
+  A screen-space material. The shader receives the current frame color via `FrameTexture` if you call `GrabFrameTexture` first.
+</ParamField>
+
+```csharp
+// Grab the current frame, then run a post-process pass
+Graphics.GrabFrameTexture( "FrameTexture" );
+Graphics.Blit( _postProcessMaterial );
+```
+
+#### Graphics.Render
+
+Render a `SceneObject` with an optional transform, color, or material override.
+
+```csharp
+Graphics.Render( mySceneObject );
+Graphics.Render( mySceneObject, transform: overrideTransform, color: Color.Red );
+```
+
+#### Graphics.Clear
+
+Clear the current render target.
+
+```csharp
+Graphics.Clear( Color.Black, clearColor: true, clearDepth: true, clearStencil: false );
+```
+
+### Texture helpers
+
+#### Graphics.GrabFrameTexture
+
+Copies the current viewport's color buffer into a render target and sets it as an attribute.
+
+<ParamField path="targetName" type="string">
+  Attribute name to bind the grabbed texture to. Default is `"FrameTexture"`.
+</ParamField>
+
+<ParamField path="renderAttributes" type="RenderAttributes">
+  Target attribute set. Defaults to `Graphics.Attributes`.
+</ParamField>
+
+<ParamField path="downsampleMethod" type="DownsampleMethod">
+  Optional mip-chain generation for blur effects.
+</ParamField>
+
+```csharp
+// Inside a post-process component
+public override void OnRender( SceneCamera camera )
+{
+    Graphics.GrabFrameTexture( "PreviousFrame" );
+    Graphics.Blit( _motionBlurMaterial );
+}
+```
+
+#### Graphics.GrabDepthTexture
+
+Copies the current depth buffer into a render target.
+
+```csharp
+Graphics.GrabDepthTexture( "DepthBuffer" );
+```
+
+#### Graphics.CopyTexture
+
+Copy pixel data between two GPU textures. Source and destination must have the same format and size.
+
+```csharp
+Graphics.CopyTexture( sourceTexture, destinationTexture );
+```
+
+### Primitive types
+
+| Value | Description |
+|---|---|
+| `PrimitiveType.Triangles` | Standard triangle list. Default. |
+| `PrimitiveType.TriangleStrip` | Triangle strip — efficient for quads. |
+| `PrimitiveType.Lines` | Line list — pairs of vertices form segments. |
+| `PrimitiveType.LineStrip` | Connected line strip. |
+| `PrimitiveType.Points` | Point sprites. |
+
+---
+
+## RenderAttributes
+
+`RenderAttributes` is a key-value store that passes data to shaders. Access the current scope's attributes via `Graphics.Attributes`, or create a standalone instance for use with compute shaders.
+
+In HLSL, bind an attribute by name:
+
+```hlsl
+float4 g_vMyColor < Attribute( "MyColor" ); >;
+Texture2D g_tNoise < Attribute( "NoiseTexture" ); SrgbRead( false ); >;
+```
+
+### Set methods
+
+All `Set` overloads accept a `string` or `StringToken` as the key.
+
+<ParamField path="Set(string key, T value)" type="void">
+  Supported value types: `bool`, `int`, `float`, `double`, `Vector2`, `Vector3`, `Vector4`, `Angles`, `Matrix`, `string`, `Texture`, `GpuBuffer`, `SamplerState`.
+</ParamField>
+
+```csharp
+Graphics.Attributes.Set( "MyColor", new Color( 1, 0, 0 ) );
+Graphics.Attributes.Set( "Intensity", 2.5f );
+Graphics.Attributes.Set( "NoiseTexture", Texture.Load( "textures/noise.vtex" ) );
+Graphics.Attributes.Set( "ResultBuffer", myGpuBuffer );
+```
+
+#### SetData — constant buffer upload
+
+<ParamField path="SetData<T>(string key, T value)" type="void">
+  Upload an unmanaged struct directly into a constant buffer slot. `T` must be a blittable POD type.
+</ParamField>
+
+<ParamField path="SetData<T>(string key, Span<T> values)" type="void">
+  Upload an array of structs into a constant buffer.
+</ParamField>
+
+```csharp
+struct MyParams
+{
+    public float Time;
+    public float Scale;
+    public Vector2 Offset;
+}
+
+Graphics.Attributes.SetData( "Params", new MyParams
+{
+    Time = Time.Now,
+    Scale = 2.0f,
+    Offset = Vector2.Zero
+} );
+```
+
+### Get methods
+
+<ParamField path="GetTexture(string key, Texture defaultValue)" type="Texture">
+  Retrieve a texture attribute by name.
+</ParamField>
+
+<ParamField path="GetFloat(string key, float defaultValue)" type="float">
+  Retrieve a float attribute.
+</ParamField>
+
+<ParamField path="GetVector(string key, Vector3 defaultValue)" type="Vector3">
+  Retrieve a `Vector3` attribute.
+</ParamField>
+
+<ParamField path="GetBool(string key, bool defaultValue)" type="bool">
+  Retrieve a bool attribute.
+</ParamField>
+
+<ParamField path="GetInt(string key, int defaultValue)" type="int">
+  Retrieve an int attribute.
+</ParamField>
+
+### Combo values
+
+Shader combos are compile-time switches that select between shader permutations.
+
+```csharp
+// Enable a shader combo
+Graphics.Attributes.SetCombo( "D_USE_DETAIL_TEXTURE", 1 );
+Graphics.Attributes.SetCombo( "D_BLEND_MODE", 2 );
+```
+
+### Clear
+
+```csharp
+// Remove all attributes from this instance
+Graphics.Attributes.Clear();
+```
+
+---
+
+## ComputeShader
+
+`ComputeShader` wraps a compute material compiled from an HLSL shader file. Load it once, set attributes on `Attributes`, then dispatch.
+
+```csharp
+public class ParticleSystem : Component
+{
+    ComputeShader _updateShader;
+
+    protected override void OnAwake()
+    {
+        _updateShader = new ComputeShader( "shaders/particles_update" );
+    }
+}
+```
+
+### Dispatch
+
+<ParamField path="threadsX" type="int" required>
+  Number of threads to dispatch in X. The engine divides this by the shader's declared thread group size.
+</ParamField>
+
+<ParamField path="threadsY" type="int" required>
+  Number of threads to dispatch in Y.
+</ParamField>
+
+<ParamField path="threadsZ" type="int" required>
+  Number of threads to dispatch in Z.
+</ParamField>
+
+```csharp
+_updateShader.Attributes.Set( "DeltaTime", Time.Delta );
+_updateShader.Attributes.Set( "Particles", _particleBuffer );
+_updateShader.Dispatch( 1024, 1, 1 ); // 1024 threads in X
+```
+
+### DispatchIndirect
+
+Dispatch thread counts stored in a GPU buffer instead of supplying them from the CPU. Use this for GPU-driven rendering where particle counts are determined on the GPU.
+
+<ParamField path="indirectBuffer" type="GpuBuffer" required>
+  A buffer containing dispatch arguments. Must have `UsageFlags.IndirectDrawArguments` and element size of 12 bytes (`uint3`).
+</ParamField>
+
+<ParamField path="indirectElementOffset" type="uint">
+  Index into the buffer of the argument entry to use. Default is `0`.
+</ParamField>
+
+```csharp
+_updateShader.Attributes.Set( "Particles", _particleBuffer );
+_updateShader.DispatchIndirect( _indirectBuffer );
+```
+
+### DispatchWithAttributes
+
+Dispatch with a custom `RenderAttributes` instance, bypassing `ComputeShader.Attributes`.
+
+```csharp
+var attrs = new RenderAttributes();
+attrs.Set( "InputData", _inputBuffer );
+_computeShader.DispatchWithAttributes( attrs, 512, 1, 1 );
+```
+
+---
+
+## GpuBuffer
+
+`GpuBuffer<T>` is a typed GPU-accessible buffer. Use it to upload data to compute shaders or read results back to the CPU.
+
+```csharp
+// Declare a struct (must be blittable / POD)
+struct Particle
+{
+    public Vector3 Position;
+    public Vector3 Velocity;
+    public float Life;
+    public float _pad; // keep 16-byte aligned
+}
+
+// Allocate a buffer of 1024 particles
+using var buffer = new GpuBuffer<Particle>( 1024 );
+```
+
+### Constructor
+
+<ParamField path="elementCount" type="int" required>
+  Number of elements the buffer holds.
+</ParamField>
+
+<ParamField path="flags" type="GpuBuffer.UsageFlags">
+  Controls buffer semantics. Default is `Structured`.
+</ParamField>
+
+<ParamField path="debugName" type="string">
+  Optional label visible in GPU debuggers.
+</ParamField>
+
+### UsageFlags
+
+| Flag | HLSL type | Description |
+|---|---|---|
+| `Structured` | `StructuredBuffer<T>` / `RWStructuredBuffer<T>` | General-purpose read/write structured buffer. Default. |
+| `Append` | `AppendStructuredBuffer<T>` | Append-consume buffer with hidden atomic counter. |
+| `ByteAddress` | `ByteAddressBuffer` | Raw 32-bit aligned byte access. |
+| `Index` | Index buffer | Vertex index buffer (element size must be 2 or 4 bytes). |
+| `IndirectDrawArguments` | — | Stores draw/dispatch arguments for indirect calls. |
+
+### Properties
+
+<ResponseField name="ElementCount" type="int">
+  Number of elements the buffer was created with.
+</ResponseField>
+
+<ResponseField name="ElementSize" type="int">
+  Size in bytes of a single element.
+</ResponseField>
+
+<ResponseField name="Usage" type="GpuBuffer.UsageFlags">
+  The usage flags the buffer was created with.
+</ResponseField>
+
+### SetData
+
+Upload data from the CPU to the GPU. Synchronous.
+
+```csharp
+var particles = new Particle[1024];
+// ... fill particles ...
+buffer.SetData( particles.AsSpan() );
+
+// With an element offset
+buffer.SetData( updateSpan, elementOffset: 512 );
+```
+
+### GetData
+
+Download data from the GPU to the CPU. **Synchronous — blocks until the GPU finishes.**
+
+```csharp
+var results = new Particle[1024];
+buffer.GetData( results.AsSpan() );
+```
+
+### GetDataAsync
+
+Download data asynchronously. The callback receives a `ReadOnlySpan<T>` that is only valid during the callback.
+
+```csharp
+buffer.GetDataAsync<Particle>( data =>
+{
+    foreach ( var p in data )
+        Log.Info( $"Particle at {p.Position}, life={p.Life}" );
+} );
+```
+
+### Clear
+
+Fill the entire buffer with a repeated `uint32` value (default `0`).
+
+```csharp
+buffer.Clear();        // Zero the buffer
+buffer.Clear( 0xFFFF_FFFF ); // Fill with all-ones
+```
+
+### Dispose
+
+`GpuBuffer` implements `IDisposable`. Always dispose when you are done to release GPU memory.
+
+```csharp
+using var buffer = new GpuBuffer<Particle>( 1024 );
+// ... use buffer ...
+// Automatically disposed at end of using block
+```
+
+---
+
+## Practical rendering example
+
+The following example shows a component that runs a compute shader every frame to update particle positions and then renders them with a custom material.
+
+```csharp
+public sealed class GpuParticleEffect : Component, Component.ExecuteInEditor
+{
+    [Property] public int ParticleCount { get; set; } = 4096;
+    [Property] public Material ParticleMaterial { get; set; }
+
+    ComputeShader _updateShader;
+    GpuBuffer<ParticleData> _particleBuffer;
+    Material _renderMaterial;
+
+    struct ParticleData
+    {
+        public Vector3 Position;
+        public float Life;
+        public Vector3 Velocity;
+        public float _pad;
+    }
+
+    protected override void OnAwake()
+    {
+        _updateShader = new ComputeShader( "shaders/particles_update" );
+        _particleBuffer = new GpuBuffer<ParticleData>( ParticleCount );
+        _renderMaterial = ParticleMaterial ?? Material.Load( "materials/particle.vmat" );
+
+        // Seed initial positions on CPU
+        var initial = new ParticleData[ParticleCount];
+        for ( int i = 0; i < ParticleCount; i++ )
+        {
+            initial[i] = new ParticleData
+            {
+                Position = WorldPosition + Game.Random.VectorInSphere() * 200f,
+                Velocity = Vector3.Up * Game.Random.Float( 50f, 150f ),
+                Life = Game.Random.Float( 0f, 5f )
+            };
+        }
+        _particleBuffer.SetData( initial.AsSpan() );
+    }
+
+    protected override void OnUpdate()
+    {
+        // Update positions on GPU
+        _updateShader.Attributes.Set( "Particles", _particleBuffer );
+        _updateShader.Attributes.Set( "DeltaTime", Time.Delta );
+        _updateShader.Attributes.Set( "Gravity", Scene.PhysicsWorld.Gravity );
+        _updateShader.Dispatch( ParticleCount, 1, 1 );
+    }
+
+    protected override void OnRenderObject()
+    {
+        if ( !Graphics.IsActive ) return;
+
+        // Pass the buffer to the render material and draw
+        Graphics.Attributes.Set( "ParticleBuffer", _particleBuffer );
+        Graphics.Attributes.Set( "ParticleCount", ParticleCount );
+
+        // Build a vertex buffer — one point per particle
+        var vertices = new Vertex[ParticleCount];
+        for ( int i = 0; i < ParticleCount; i++ )
+        {
+            vertices[i] = new Vertex( WorldPosition );
+        }
+
+        Graphics.Draw(
+            vertices.AsSpan(),
+            ParticleCount,
+            _renderMaterial,
+            primitiveType: Graphics.PrimitiveType.Points
+        );
+    }
+
+    protected override void OnDestroy()
+    {
+        _particleBuffer?.Dispose();
+    }
+}
+```
+
+<Tip>
+For high-frequency compute-driven effects, prefer `DispatchIndirect` to avoid GPU-CPU synchronization points when the particle count is variable.
+</Tip>

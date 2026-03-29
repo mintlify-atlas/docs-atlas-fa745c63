@@ -1,122 +1,109 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "s&box",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#3474ec",
+    "light": "#94bcf4",
+    "dark": "#040404"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/adb0b366-91c8-45d3-8c8b-2881f6ad621a.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/Facepunch/sbox-public"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/Facepunch/sbox-public"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "getting-started/installation",
+              "getting-started/first-project",
+              "getting-started/building-from-source"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/scenes-and-gameobjects",
+              "concepts/components",
+              "concepts/component-lifecycle",
+              "concepts/prefabs-and-resources"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Systems",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "systems/networking",
+              "systems/physics",
+              "systems/input",
+              "systems/rendering",
+              "systems/ui"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Scripting",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "scripting/action-graphs",
+              "scripting/hotload",
+              "scripting/attributes-and-codegen",
+              "scripting/events"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/overview",
+              "contributing/guidelines"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Scene & GameObjects",
             "pages": [
-              "api-reference/introduction"
+              "api/scene",
+              "api/game-object",
+              "api/component",
+              "api/game-transform"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Built-in Components",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/components/colliders-and-rigidbody",
+              "api/components/lights",
+              "api/components/camera",
+              "api/components/character-controller",
+              "api/components/ui-panels",
+              "api/components/navigation"
+            ]
+          },
+          {
+            "group": "Engine APIs",
+            "pages": [
+              "api/networking-rpc",
+              "api/physics-world",
+              "api/input",
+              "api/graphics"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

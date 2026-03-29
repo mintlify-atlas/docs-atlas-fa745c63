@@ -1,0 +1,66 @@
+---
+title: "Contribution guidelines"
+description: "Code style, commit, and pull request standards for contributing to s&box."
+---
+
+Follow these guidelines when submitting changes to the s&box engine. They exist to keep the review process fast and predictable.
+
+<AccordionGroup>
+  <Accordion title="Reporting bugs">
+    When filing a bug report:
+
+    - Do not report bugs in games or addons — contact the project author instead.
+    - Be thorough. Include everything relevant: platform, reproduction steps, expected behaviour, and actual behaviour.
+    - Provide a minimal step-by-step to reproduce the issue if you can.
+    - Search existing issues before opening a new one.
+
+    For Proton/Linux compatibility issues, refer to the [Proton compatibility tracker](https://github.com/ValveSoftware/Proton/issues/4940) rather than opening a new issue here.
+  </Accordion>
+
+  <Accordion title="Feature requests">
+    When requesting a feature:
+
+    - Explain the problem it solves and what you've already tried.
+    - Search existing issues to avoid duplicates.
+    - New features need a proposal issue and community discussion before implementation begins. Don't start coding before the idea is accepted.
+  </Accordion>
+
+  <Accordion title="Making changes">
+    **Bug fixes**
+
+    Reference any applicable bug report in your pull request description. Explain what the problem was and how your change fixes it. Unit tests are strongly encouraged where applicable.
+
+    **New features**
+
+    Start from an accepted proposal issue. Keep the implementation scoped to what was discussed.
+  </Accordion>
+
+  <Accordion title="Code style">
+    Your editor should pick up the project's formatting rules from `.editorconfig` automatically.
+
+    To apply formatting from the command line:
+
+    ```bash
+    dotnet format
+    ```
+
+    Do not submit PRs that mix functional changes with unrelated reformatting. If you need to fix formatting in a file, do it in a separate commit or PR.
+  </Accordion>
+
+  <Accordion title="Pull request and commit standards">
+    **Scope**
+
+    Keep pull requests focused. Avoid bundling unrelated changes together — reviewers should be able to understand and verify each PR on its own.
+
+    **Commits**
+
+    - Group related changes into a single commit.
+    - Write a concise subject line that describes what the commit does.
+    - Add a longer body if the change needs more explanation.
+    - Remove noise commits (e.g. "fix typo", "oops") by squashing before opening the PR.
+
+    **Squashing**
+
+    Squash commits together where appropriate so the history stays readable. A PR that fixes one bug should generally land as one commit.
+  </Accordion>
+</AccordionGroup>

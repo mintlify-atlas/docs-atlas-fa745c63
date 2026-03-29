@@ -1,0 +1,67 @@
+---
+title: "Welcome to s&box"
+description: "A modern game engine built on Valve's Source 2 and .NET — create multiplayer games with a powerful component-based system, real-time networking, and a modern editor."
+---
+
+s&box is a modern game engine built on Valve's Source 2 and the latest .NET technology. It gives you a component-based scene system, built-in multiplayer networking, physics simulation, a Razor-powered UI framework, and a live-reload workflow — all in one package.
+
+Whether you're downloading the editor from Steam or building the engine from source, this documentation covers everything you need to create games with s&box.
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/getting-started/installation">
+    Get the s&box editor from Steam or build from source
+  </Card>
+  <Card title="Your first project" icon="rocket" href="/getting-started/first-project">
+    Create a scene, add components, and run your first game
+  </Card>
+  <Card title="Core concepts" icon="cube" href="/concepts/scenes-and-gameobjects">
+    Understand scenes, GameObjects, and the component model
+  </Card>
+  <Card title="API reference" icon="code" href="/api/scene">
+    Browse the full engine API surface
+  </Card>
+</CardGroup>
+
+## Key capabilities
+
+<CardGroup cols={2}>
+  <Card title="Component system" icon="layer-group" href="/concepts/components">
+    Attach reusable components to GameObjects to build any game mechanic
+  </Card>
+  <Card title="Multiplayer networking" icon="network-wired" href="/systems/networking">
+    Sync state and call RPCs across clients with a few attributes
+  </Card>
+  <Card title="Physics" icon="atom" href="/systems/physics">
+    Full rigidbody simulation, collision detection, and raycasting
+  </Card>
+  <Card title="UI framework" icon="window-maximize" href="/systems/ui">
+    Build in-world and HUD interfaces with HTML/CSS panels
+  </Card>
+  <Card title="Hot reload" icon="rotate" href="/scripting/hotload">
+    Edit C# code and see changes without restarting the engine
+  </Card>
+  <Card title="Action graphs" icon="diagram-project" href="/scripting/action-graphs">
+    Wire up logic visually without writing code
+  </Card>
+</CardGroup>
+
+## Getting started
+
+<Steps>
+  <Step title="Install s&box">
+    Download the s&box editor from [Steam](https://sbox.game/give-me-that) or clone the repository and run `Bootstrap.bat` to build from source.
+  </Step>
+  <Step title="Create a project">
+    Open the editor, create a new game project, and add your first scene.
+  </Step>
+  <Step title="Add a component">
+    Create a C# class that inherits from `Component`, add it to a GameObject in the scene, and override `OnUpdate` to run game logic.
+  </Step>
+  <Step title="Hit Play">
+    Press Play in the editor to run your game. Edit scripts and see changes applied live via hot reload.
+  </Step>
+</Steps>
+
+<Note>
+  If you want to contribute to the engine itself rather than build games with it, see the [contributing guide](/contributing/overview).
+</Note>

@@ -1,0 +1,399 @@
+---
+title: "Component"
+description: "The base class for all game logic in s&box — attach components to GameObjects to build behaviors."
+---
+
+`Component` is the abstract base class you extend to write gameplay code. Every component lives on a `GameObject`, and the engine calls its lifecycle methods automatically as the object is created, enabled, updated, and destroyed.
+
+```csharp
+public sealed class Rotator : Component
+{
+    [Property] public float Speed { get; set; } = 90f;
+
+    protected override void OnUpdate()
+    {
+        WorldRotation = WorldRotation.RotateAroundAxis( Vector3.Up, Speed * Time.Delta );
+    }
+}
+```
+
+---
+
+## Properties
+
+<ParamField path="GameObject" type="GameObject" readonly>
+  The `GameObject` this component belongs to. Becomes `null` after the component is destroyed — at which point `IsValid` also returns `false`.
+</ParamField>
+
+<ParamField path="Scene" type="Scene" readonly>
+  Shortcut for `GameObject.Scene`. The scene this component is in.
+</ParamField>
+
+<ParamField path="Transform" type="GameTransform" readonly>
+  Shortcut for `GameObject.Transform`. See [GameTransform](/api/game-transform) for the full reference.
+</ParamField>
+
+<ParamField path="Enabled" type="bool">
+  Whether this component wants to be active. Does not account for parent `GameObject` state — use `Active` to check whether the component is truly running.
+
+  ```csharp
+  GetComponent<Collider>().Enabled = false;
+  ```
+</ParamField>
+
+<ParamField path="Active" type="bool" readonly>
+  True when the component is enabled and its parent `GameObject` is active. Lifecycle callbacks such as `OnUpdate` only run when `Active` is `true`.
+</ParamField>
+
+<ParamField path="IsValid" type="bool" readonly>
+  True when the component still has a `GameObject` and is in a scene. Use this to guard stale references.
+
+  ```csharp
+  if ( _target.IsValid() )
+      _target.TakeDamage( 10 );
+  ```
+</ParamField>
+
+<ParamField path="Tags" type="ITagSet" readonly>
+  The tags of the parent `GameObject`. Shortcut for `GameObject.Tags`.
+</ParamField>
+
+<ParamField path="Components" type="ComponentList" readonly>
+  The component list of the parent `GameObject`. Shortcut for `GameObject.Components`.
+</ParamField>
+
+<ParamField path="Task" type="TaskSource">
+  Provides async helpers (`Task.DelaySeconds`, etc.) that are automatically cancelled when the `GameObject` is disabled or destroyed. Use this instead of raw `Task.Delay` to avoid dangling async operations.
+
+  ```csharp
+  protected override void OnEnabled()
+  {
+      _ = SpawnAfterDelay();
+  }
+
+  async Task SpawnAfterDelay()
+  {
+      await Task.DelaySeconds( 3f );
+      // If the GameObject was destroyed, execution stops here automatically
+      SpawnProjectile();
+  }
+  ```
+</ParamField>
+
+---
+
+## World-space transform shortcuts
+
+These properties forward to the parent `GameObject`'s world transform.
+
+<ParamField path="WorldTransform" type="Transform">
+  Full world-space transform (position + rotation + scale).
+</ParamField>
+
+<ParamField path="WorldPosition" type="Vector3">
+  World-space position.
+
+  ```csharp
+  WorldPosition += Vector3.Forward * Speed * Time.Delta;
+  ```
+</ParamField>
+
+<ParamField path="WorldRotation" type="Rotation">
+  World-space rotation.
+
+  ```csharp
+  WorldRotation = Rotation.LookAt( target - WorldPosition );
+  ```
+</ParamField>
+
+<ParamField path="WorldScale" type="Vector3">
+  World-space scale.
+</ParamField>
+
+---
+
+## Local-space transform shortcuts
+
+<ParamField path="LocalTransform" type="Transform">
+  Full local-space transform relative to the parent `GameObject`.
+</ParamField>
+
+<ParamField path="LocalPosition" type="Vector3">
+  Position relative to the parent.
+</ParamField>
+
+<ParamField path="LocalRotation" type="Rotation">
+  Rotation relative to the parent.
+</ParamField>
+
+<ParamField path="LocalScale" type="Vector3">
+  Scale relative to the parent.
+</ParamField>
+
+---
+
+## Lifecycle methods
+
+Override these virtual methods to respond to engine events. You do not need to call the base implementation unless the docs say otherwise.
+
+### OnAwake
+
+```csharp
+protected virtual void OnAwake()
+```
+
+Called once when the component is first initialized, before `OnEnabled`. Called even if the component starts disabled. Use this to cache references to other components.
+
+```csharp
+CharacterController _cc;
+
+protected override void OnAwake()
+{
+    _cc = Components.Get<CharacterController>();
+}
+```
+
+---
+
+### OnEnabled
+
+```csharp
+protected virtual void OnEnabled()
+```
+
+Called whenever the component transitions from inactive to active — either after `OnAwake` completes, or whenever `Enabled` (or the parent `GameObject`) switches back on.
+
+---
+
+### OnStart
+
+```csharp
+protected virtual void OnStart()
+```
+
+Called once, just before the first `OnUpdate`, after the component has been fully initialized and enabled. A good place for one-time setup that depends on the scene being fully loaded.
+
+---
+
+### OnUpdate
+
+```csharp
+protected virtual void OnUpdate()
+```
+
+Called every frame while the component is active. `Time.Delta` is the time elapsed since the last frame, in seconds.
+
+```csharp
+protected override void OnUpdate()
+{
+    var move = Input.AnalogMove;
+    WorldPosition += WorldRotation * move * MoveSpeed * Time.Delta;
+}
+```
+
+<Note>
+  `OnUpdate` does not run on a dedicated server. Implement server-side logic in `OnFixedUpdate`.
+</Note>
+
+---
+
+### OnFixedUpdate
+
+```csharp
+protected virtual void OnFixedUpdate()
+```
+
+Called at a fixed time step that matches the physics simulation rate. `Time.Delta` is the fixed interval. Use this for physics-dependent logic such as applying forces or processing networked input.
+
+```csharp
+protected override void OnFixedUpdate()
+{
+    if ( _cc.IsOnGround && Input.Pressed( "Jump" ) )
+        _cc.Punch( Vector3.Up * JumpStrength );
+
+    _cc.Move();
+}
+```
+
+---
+
+### OnPreRender
+
+```csharp
+protected virtual void OnPreRender()
+```
+
+Called every frame, just before rendering. Use this to update scene objects that need to be synchronized to the camera or final transform state, such as view models or effects. Does not run on a dedicated server.
+
+---
+
+### OnDisabled
+
+```csharp
+protected virtual void OnDisabled()
+```
+
+Called whenever the component transitions from active to inactive. The inverse of `OnEnabled`. Always paired: if `OnEnabled` ran, `OnDisabled` will run before the component is destroyed.
+
+---
+
+### OnDestroy
+
+```csharp
+protected virtual void OnDestroy()
+```
+
+Called once, just before the component is removed. Clean up subscriptions, native handles, and other resources here. After this returns, `GameObject` is set to `null`.
+
+```csharp
+protected override void OnDestroy()
+{
+    Scene.GetSystem<EventSystem>()?.Unsubscribe( this );
+}
+```
+
+---
+
+### OnValidate
+
+```csharp
+protected virtual void OnValidate()
+```
+
+Called immediately after deserialization and whenever a property is changed in the editor. Use this to clamp values or react to inspector edits.
+
+```csharp
+protected override void OnValidate()
+{
+    Speed = Speed.Clamp( 0f, 1000f );
+}
+```
+
+---
+
+### OnRefresh
+
+```csharp
+protected virtual void OnRefresh()
+```
+
+Called after the component's state is refreshed from a network snapshot. Use this to react to networked property updates that require side effects beyond what `[Sync]` provides.
+
+---
+
+### OnParentChanged
+
+```csharp
+protected virtual void OnParentChanged( GameObject oldParent, GameObject newParent )
+```
+
+Called when the parent `GameObject` changes. Useful for updating cached references that depend on the hierarchy.
+
+---
+
+### OnTagsChanged
+
+```csharp
+protected virtual void OnTagsChanged()
+```
+
+Called when the tag set of the parent `GameObject` changes. Use this to react to tag-based state changes.
+
+---
+
+## Component query methods
+
+These methods are identical to the `GameObject` equivalents but operate on the component's own `GameObject`.
+
+```csharp
+// Get another component on the same GameObject
+var rb = GetComponent<Rigidbody>();
+
+// Get a component in a child
+var muzzle = GetComponentInChildren<MuzzleFlash>();
+
+// Add a component
+var audio = AddComponent<SoundComponent>();
+```
+
+See [GameObject component methods](/api/game-object#component-methods) for the full list and signatures.
+
+---
+
+## Other methods
+
+### Destroy
+
+```csharp
+public void Destroy()
+```
+
+Removes this component from its `GameObject`. The component's `OnDisabled` and `OnDestroy` callbacks run before it is removed. The `GameObject` itself is unaffected.
+
+```csharp
+// Remove only this component
+GetComponent<TempEffect>()?.Destroy();
+```
+
+---
+
+### DestroyGameObject
+
+```csharp
+public void DestroyGameObject()
+```
+
+Destroys the parent `GameObject` and all its components and children. This is a convenience wrapper around `GameObject.Destroy()`.
+
+---
+
+### Invoke
+
+```csharp
+public async void Invoke( float secondsDelay, Action action, CancellationToken ct = default )
+```
+
+Calls `action` after `secondsDelay` seconds. Silently does nothing if the component is no longer active when the delay expires.
+
+```csharp
+// Respawn the player 3 seconds after death
+Invoke( 3f, Respawn );
+```
+
+---
+
+## Complete minimal example
+
+```csharp
+public sealed class HealthComponent : Component
+{
+    [Property, Sync] public float MaxHealth { get; set; } = 100f;
+    [Property, Sync] public float Health { get; private set; }
+
+    protected override void OnAwake()
+    {
+        Health = MaxHealth;
+    }
+
+    public void TakeDamage( float amount )
+    {
+        if ( !Active ) return;
+
+        Health -= amount;
+
+        if ( Health <= 0f )
+            Die();
+    }
+
+    void Die()
+    {
+        Log.Info( $"{GameObject.Name} died." );
+        Invoke( 2f, DestroyGameObject );
+    }
+
+    protected override void OnValidate()
+    {
+        MaxHealth = MaxHealth.Clamp( 1f, 10000f );
+    }
+}
+```

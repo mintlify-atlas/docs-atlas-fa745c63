@@ -1,0 +1,313 @@
+---
+title: "Colliders and Rigidbody"
+description: "Physics shapes and dynamic body simulation. Add colliders to define an object's physical boundary, then attach a Rigidbody to make it respond to forces and gravity."
+---
+
+Colliders define the physical boundary of a GameObject. On their own they are static obstacles. Pair them with a **Rigidbody** component to get full dynamic simulation — gravity, forces, torque, and collision response.
+
+<Note>
+  All collider components inherit from the abstract `Collider` base class and share common surface properties. The `Rigidbody` component must be on the **same GameObject** as the colliders it should drive.
+</Note>
+
+## Collider base properties
+
+Every collider type exposes the following shared properties.
+
+<ParamField path="Static" type="bool" default="false">
+  When `true` the collider is fixed in the world and does not move with its GameObject's transform. Concave shapes (e.g. `ModelCollider` with mesh hulls) are always static.
+</ParamField>
+
+<ParamField path="IsTrigger" type="bool" default="false">
+  Makes the shape a trigger volume. Triggers detect overlaps but do not physically block other objects. Use the `OnTriggerEnter` / `OnTriggerExit` callbacks to respond.
+</ParamField>
+
+<ParamField path="Friction" type="float?" default="null">
+  Overrides the surface friction. `null` defers to the material default. Valid range is 0–1 (values above 1 give very grippy friction).
+</ParamField>
+
+<ParamField path="Elasticity" type="float?" default="null">
+  Overrides surface bounciness. `null` defers to the material default. Range 0–1.
+</ParamField>
+
+<ParamField path="RollingResistance" type="float?" default="null">
+  Controls how easily rolling shapes (spheres, capsules) roll on surfaces. Range 0–1.
+</ParamField>
+
+<ParamField path="Surface" type="Surface">
+  The physical surface material. Drives friction, elasticity, footstep sounds, and other surface-specific effects.
+</ParamField>
+
+<ParamField path="SurfaceVelocity" type="Vector3">
+  Local surface velocity. Useful for conveyor belts — objects resting on the collider slide in this direction.
+</ParamField>
+
+### Trigger callbacks
+
+<ParamField path="OnTriggerEnter" type="Action<Collider>">
+  Fires when another collider begins overlapping this trigger.
+</ParamField>
+
+<ParamField path="OnTriggerExit" type="Action<Collider>">
+  Fires when another collider stops overlapping this trigger.
+</ParamField>
+
+<ParamField path="OnObjectTriggerEnter" type="Action<GameObject>">
+  Same as `OnTriggerEnter` but provides the entering `GameObject` instead of the `Collider`.
+</ParamField>
+
+<ParamField path="OnObjectTriggerExit" type="Action<GameObject>">
+  Same as `OnTriggerExit` but provides the exiting `GameObject`.
+</ParamField>
+
+---
+
+## Collider types
+
+<Tabs>
+  <Tab title="BoxCollider">
+    A solid rectangular box defined by a center point and extents.
+
+    <ParamField path="Scale" type="Vector3" default="50,50,50">
+      Corner-to-corner size of the box in local units.
+    </ParamField>
+
+    <ParamField path="Center" type="Vector3" default="0,0,0">
+      Center offset relative to the GameObject's origin.
+    </ParamField>
+
+    ```csharp
+    var box = Components.Get<BoxCollider>();
+    box.Scale = new Vector3( 100, 100, 100 );
+    box.Center = Vector3.Up * 50;
+    ```
+  </Tab>
+  <Tab title="SphereCollider">
+    A sphere defined by a center and radius. Ideal for balls and smooth rolling objects.
+
+    <ParamField path="Center" type="Vector3" default="0,0,0">
+      Center offset relative to the GameObject's origin.
+    </ParamField>
+
+    <ParamField path="Radius" type="float" default="32">
+      Sphere radius in local units.
+    </ParamField>
+
+    ```csharp
+    var sphere = Components.Get<SphereCollider>();
+    sphere.Radius = 48f;
+    ```
+  </Tab>
+  <Tab title="CapsuleCollider">
+    A capsule shape defined by two end-points and a radius. Commonly used for character bodies.
+
+    <ParamField path="Start" type="Vector3" default="0,0,0">
+      Bottom center of the capsule in local space.
+    </ParamField>
+
+    <ParamField path="End" type="Vector3" default="0,0,10">
+      Top center of the capsule in local space.
+    </ParamField>
+
+    <ParamField path="Radius" type="float" default="16">
+      Radius of the capsule in local units.
+    </ParamField>
+
+    ```csharp
+    var capsule = Components.Get<CapsuleCollider>();
+    capsule.Start  = Vector3.Zero;
+    capsule.End    = Vector3.Up * 64;
+    capsule.Radius = 16f;
+    ```
+  </Tab>
+  <Tab title="ModelPhysics">
+    Drives full ragdoll or multi-body model physics. The model's physics asset defines the set of convex hulls and joints. Requires a `SkinnedModelRenderer` on the same GameObject.
+
+    <ParamField path="Model" type="Model">
+      The model whose physics asset is used to generate bodies, collision shapes, and constraints.
+    </ParamField>
+
+    <ParamField path="Renderer" type="SkinnedModelRenderer">
+      The skinned renderer that receives bone transform updates from the physics simulation.
+    </ParamField>
+
+    <ParamField path="MotionEnabled" type="bool" default="true">
+      When `true`, physics drives the renderer (ragdoll mode). When `false`, the animation drives the physics bodies (keyframed mode).
+    </ParamField>
+
+    <ParamField path="IgnoreRoot" type="bool" default="false">
+      When `true`, the root physics body does not update the component's world transform.
+    </ParamField>
+
+    <ParamField path="StartAsleep" type="bool" default="false">
+      All bodies start in a sleeping state and only wake on impact.
+    </ParamField>
+
+    <Tip>
+      Call `CopyBonesFrom(renderer, teleport)` to initialize ragdoll bone positions from an animated renderer — for example when a character dies and switches from animation to physics.
+    </Tip>
+  </Tab>
+</Tabs>
+
+---
+
+## Rigidbody
+
+`Rigidbody` adds dynamic physics to a GameObject. The engine integrates forces and resolves collisions each physics step, then writes the resulting position and rotation back to the transform.
+
+<Warning>
+  A `Rigidbody` requires at least one collider on the same GameObject to function. Without a collider there is no shape for the physics engine to simulate.
+</Warning>
+
+### Motion properties
+
+<ParamField path="MotionEnabled" type="bool" default="true">
+  Enables dynamic motion. Set to `false` to make the body kinematic — it still participates in collision but is moved by code rather than physics forces.
+</ParamField>
+
+<ParamField path="Velocity" type="Vector3">
+  Current linear velocity in world space. Readable and writable. On network proxies this returns the last synced value.
+</ParamField>
+
+<ParamField path="AngularVelocity" type="Vector3">
+  Current angular velocity in world space (radians per second). Readable and writable.
+</ParamField>
+
+<ParamField path="Gravity" type="bool" default="true">
+  Whether gravity is applied to this body.
+</ParamField>
+
+<ParamField path="GravityScale" type="float" default="1.0">
+  Multiplier for the scene gravity. `2` doubles gravity; `0` disables it without removing the flag.
+</ParamField>
+
+<ParamField path="LinearDamping" type="float" default="0">
+  Drag applied to linear velocity each step.
+</ParamField>
+
+<ParamField path="AngularDamping" type="float" default="0">
+  Drag applied to angular velocity each step.
+</ParamField>
+
+<ParamField path="Locking" type="PhysicsLock">
+  Bit-mask that constrains position or rotation axes.
+</ParamField>
+
+### Mass properties
+
+<ParamField path="Mass" type="float" readonly>
+  Actual mass computed from the attached shapes (read-only).
+</ParamField>
+
+<ParamField path="MassOverride" type="float" default="0">
+  Override the calculated mass. Only applied when greater than zero.
+</ParamField>
+
+<ParamField path="MassCenter" type="Vector3" readonly>
+  Center of mass in local space (read-only).
+</ParamField>
+
+<ParamField path="OverrideMassCenter" type="bool" default="false">
+  When `true`, uses `MassCenterOverride` instead of the calculated center.
+</ParamField>
+
+<ParamField path="MassCenterOverride" type="Vector3">
+  Manual center of mass in local space, used when `OverrideMassCenter` is `true`.
+</ParamField>
+
+### State
+
+<ParamField path="Sleeping" type="bool">
+  Whether the body is currently sleeping. Set to `true` to force sleep; the engine wakes it on contact.
+</ParamField>
+
+<ParamField path="StartAsleep" type="bool" default="false">
+  Body starts the scene in a sleeping state.
+</ParamField>
+
+<ParamField path="EnhancedCcd" type="bool" default="false">
+  Enables enhanced continuous collision detection for fast-moving objects such as projectiles.
+</ParamField>
+
+### Physics body
+
+<ParamField path="PhysicsBody" type="PhysicsBody">
+  The underlying native physics body. Use this for low-level operations. Can be `null` if the component is disabled.
+</ParamField>
+
+### Methods
+
+| Method | Description |
+|--------|-------------|
+| `ApplyForce(Vector3 force)` | Applies a continuous force this physics step. |
+| `ApplyForceAt(Vector3 pos, Vector3 force)` | Applies a force at a world-space point (generates torque). |
+| `ApplyImpulse(Vector3 force)` | Applies an instantaneous impulse (e.g. bullet impact). |
+| `ApplyImpulseAt(Vector3 pos, Vector3 force)` | Applies an instantaneous impulse at a world-space point. |
+| `ApplyTorque(Vector3 force)` | Applies angular force around the body's axes. |
+| `ClearForces()` | Discards accumulated forces for the current step. |
+| `SmoothMove(Transform, float, float)` | Moves the body cooperatively with the physics engine. |
+| `SmoothRotate(Rotation, float, float)` | Rotates the body cooperatively with the physics engine. |
+| `GetVelocityAtPoint(Vector3)` | World-space velocity at a specific point (includes rotational contribution). |
+| `FindClosestPoint(Vector3)` | Nearest point on the body's convex shapes to a world-space position. |
+
+---
+
+## Setting up a physics object
+
+The following example creates a crate that falls with gravity and reports its velocity when it collides.
+
+```csharp
+using Sandbox;
+
+public sealed class PhysicsCrate : Component
+{
+    protected override void OnStart()
+    {
+        // Add a box collider matching the model's bounds
+        var collider = Components.GetOrCreate<BoxCollider>();
+        collider.Scale  = new Vector3( 50, 50, 50 );
+        collider.Center = Vector3.Up * 25;
+
+        // Add a rigidbody so the crate reacts to gravity
+        var rb = Components.GetOrCreate<Rigidbody>();
+        rb.Gravity      = true;
+        rb.GravityScale = 1.0f;
+        rb.MassOverride = 10f; // 10 kg
+    }
+
+    protected override void OnFixedUpdate()
+    {
+        var rb = Components.Get<Rigidbody>();
+        if ( rb is null ) return;
+
+        // Push the crate upward with a force every step
+        rb.ApplyForce( Vector3.Up * 2000f );
+    }
+}
+```
+
+<Tip>
+  Prefer `ApplyForce` inside `OnFixedUpdate` for continuous forces. Use `ApplyImpulse` for one-shot events such as explosions or projectile impacts.
+</Tip>
+
+### Trigger example
+
+```csharp
+using Sandbox;
+
+public sealed class DeathZone : Component
+{
+    protected override void OnStart()
+    {
+        var collider = Components.GetOrCreate<BoxCollider>();
+        collider.Scale     = new Vector3( 200, 200, 50 );
+        collider.IsTrigger = true;
+        collider.OnTriggerEnter = OnEnter;
+    }
+
+    void OnEnter( Collider other )
+    {
+        Log.Info( $"{other.GameObject.Name} entered the death zone" );
+        other.GameObject.Destroy();
+    }
+}
+```

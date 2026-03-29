@@ -1,0 +1,256 @@
+---
+title: "Component lifecycle"
+description: "A complete reference for when each component callback fires — from OnAwake through OnDestroy — including rendering hooks, validation, and the rules that control execution."
+---
+
+Components follow a well-defined lifecycle. Understanding when each method is called lets you write initialization, teardown, and per-frame logic correctly without subtle ordering bugs.
+
+## Lifecycle overview
+
+<Steps>
+  <Step title="OnAwake">
+    Called **once**, the first time the component becomes active. This happens during the `CallbackBatch` that processes the component's first enable — typically immediately after the containing scene tick starts or when the GameObject is first created in a running scene.
+
+    Use `OnAwake` for one-time initialization that should happen before the component is enabled (caching references, creating objects, setting initial state).
+
+    ```csharp
+    protected override void OnAwake()
+    {
+        // Runs once, ever. Safe to cache references here.
+        _rb = GetComponent<Rigidbody>();
+        Log.Info( $"{GameObject.Name} awoke" );
+    }
+    ```
+
+    <Note>
+      `OnAwake` is only called if `ShouldExecute` is true (see below). Interpolation is disabled during this call so that transform changes take effect immediately.
+    </Note>
+  </Step>
+
+  <Step title="OnEnabled">
+    Called every time the component transitions from inactive to active — that includes immediately after `OnAwake` on first enable, and again each time the component or any ancestor GameObject is re-enabled.
+
+    ```csharp
+    protected override void OnEnabled()
+    {
+        // Register listeners, subscribe to events, spawn effects
+        Scene.GetAllComponents<EventBus>()
+             .FirstOrDefault()
+             ?.Subscribe( OnGameEvent );
+    }
+    ```
+  </Step>
+
+  <Step title="OnStart">
+    Called **once** immediately before the component's first `OnUpdate` (or `OnFixedUpdate` if that runs first). This lets you perform setup that requires all other components in the scene to have already run their `OnAwake` and `OnEnabled`.
+
+    ```csharp
+    protected override void OnStart()
+    {
+        // All siblings have OnAwake by now — safe to cross-reference them
+        _target = Scene.GetAllComponents<PlayerController>().FirstOrDefault();
+    }
+    ```
+
+    <Tip>
+      Prefer `OnStart` over `OnAwake` when your setup depends on other components existing. `OnAwake` fires very early and other components in the same batch may not have awoken yet.
+    </Tip>
+  </Step>
+
+  <Step title="OnUpdate">
+    Called **every frame** while the component is active. `Time.Delta` is the time in seconds since the last frame.
+
+    ```csharp
+    protected override void OnUpdate()
+    {
+        Transform.LocalRotation *= Rotation.FromYaw( 90f * Time.Delta );
+    }
+    ```
+
+    <Warning>
+      `OnUpdate` does **not** run on a dedicated server by default. If your component implements `DontExecuteOnServer`, it is excluded entirely. For server-side logic, use `OnFixedUpdate` or check `Application.IsServer`.
+    </Warning>
+  </Step>
+
+  <Step title="OnFixedUpdate">
+    Called at a **fixed interval** tied to the physics tick rate (configured in **Project Settings → Physics**). `Time.Delta` inside `OnFixedUpdate` is the fixed timestep, not the variable frame delta.
+
+    Use `OnFixedUpdate` for anything that must stay in sync with physics: movement via `Rigidbody`, collision response, or deterministic simulation.
+
+    ```csharp
+    protected override void OnFixedUpdate()
+    {
+        // Time.Delta here is the fixed physics timestep
+        _rb.ApplyForce( Vector3.Up * 100f * Time.Delta );
+    }
+    ```
+  </Step>
+
+  <Step title="OnPreRender">
+    Called **once per frame** just before the scene is rendered. Not called on dedicated servers. Use this to update mesh bones, synchronize visual state, or push data to the render world.
+
+    ```csharp
+    protected override void OnPreRender()
+    {
+        // Update a SceneObject's transform to match the GameObject
+        _sceneObject.Transform = Transform.World;
+    }
+    ```
+  </Step>
+
+  <Step title="OnDisabled">
+    Called every time the component transitions from active to inactive — including when the GameObject is disabled, when the component's `Enabled` is set to `false`, and just before `OnDestroy`.
+
+    ```csharp
+    protected override void OnDisabled()
+    {
+        // Unsubscribe from events, despawn visual effects
+        Scene.GetAllComponents<EventBus>()
+             .FirstOrDefault()
+             ?.Unsubscribe( OnGameEvent );
+    }
+    ```
+  </Step>
+
+  <Step title="OnDestroy">
+    Called **once** when the component is permanently removed — either because `Destroy()` was called on it, or because its parent GameObject was destroyed. After this call the component is no longer valid.
+
+    ```csharp
+    protected override void OnDestroy()
+    {
+        // Clean up native resources, pooled objects, etc.
+        _particleEffect?.Destroy();
+    }
+    ```
+
+    <Note>
+      After `OnDestroy`, `GameObject` is set to `null` internally. Do not store references to the component after destruction — use `IsValid()` to guard any deferred callbacks.
+    </Note>
+  </Step>
+</Steps>
+
+---
+
+## Additional callbacks
+
+### OnValidate
+
+Called immediately after deserializing from JSON (scene or prefab load) and whenever a `[Property]` is changed in the editor inspector. Use it to clamp values, rebuild derived state, or log warnings when configuration is invalid.
+
+```csharp
+protected override void OnValidate()
+{
+    MaxHealth  = Math.Max( 1f, MaxHealth );
+    // Recalculate derived values when a property changes in the inspector
+    _halfHealth = MaxHealth * 0.5f;
+}
+```
+
+### OnRefresh
+
+Called after the component's state is updated from a network snapshot. Use it to react to authoritative values arriving from the host.
+
+```csharp
+protected override void OnRefresh()
+{
+    // Server just pushed new health value — update the health bar
+    _healthBar.SetFraction( CurrentHealth / MaxHealth );
+}
+```
+
+### OnParentChanged
+
+Called when the component's GameObject is re-parented. Both the old and new parent are provided.
+
+```csharp
+protected override void OnParentChanged( GameObject oldParent, GameObject newParent )
+{
+    Log.Info( $"Moved from {oldParent?.Name} to {newParent?.Name}" );
+    // Update network root, tag cache, etc.
+}
+```
+
+### OnTagsChanged
+
+Called when the GameObject's tag set changes.
+
+```csharp
+protected override void OnTagsChanged()
+{
+    _isBoss = Tags.Has( "boss" );
+}
+```
+
+---
+
+## The ShouldExecute rules
+
+Not every component executes in every context. Before calling `OnAwake`, `OnEnabled`, `OnUpdate`, and `OnFixedUpdate`, the engine checks a private `ShouldExecute` gate:
+
+| Condition | Result |
+|---|---|
+| Scene is a `PrefabCacheScene` | Never executes |
+| Scene is `null` | Never executes |
+| Scene is an editor preview scene (`IsEditor == true`) and the component does **not** implement `ExecuteInEditor` | Never executes |
+| `Application.IsDedicatedServer == true` and the component implements `DontExecuteOnServer` | Never executes |
+| All other cases | Executes normally |
+
+```csharp
+// This component runs in editor preview scenes
+public sealed class MyEditorTool : Component, ExecuteInEditor
+{
+    protected override void OnUpdate()
+    {
+        // Called in editor scene ticks
+    }
+}
+
+// This component is skipped on dedicated servers
+public sealed class ParticleSpawner : Component, DontExecuteOnServer
+{
+    protected override void OnUpdate()
+    {
+        // Not called when running as a dedicated server
+    }
+}
+```
+
+---
+
+## Order summary
+
+```
+Component created / enabled
+         │
+         ▼
+     OnAwake()          ← once, ever
+         │
+         ▼
+     OnEnabled()        ← each time active transitions false → true
+         │
+         ▼  (first tick)
+     OnStart()          ← once, before the first Update
+         │
+    ┌────┴─────────────────────────────────┐
+    │  per-physics-tick   │  per-frame     │
+    ▼                     ▼                │
+OnFixedUpdate()       OnUpdate()          │
+                          │               │
+                      OnPreRender()       │
+    └─────────────────────────────────────┘
+         │
+         ▼  (on disable)
+     OnDisabled()      ← each time active transitions true → false
+         │
+         ▼  (on destroy)
+     OnDestroy()       ← once, ever
+```
+
+<CardGroup cols={2}>
+  <Card title="Components" icon="puzzle-piece" href="/concepts/components">
+    How to create components, use [Property], and query the hierarchy
+  </Card>
+  <Card title="Scenes and GameObjects" icon="cube" href="/concepts/scenes-and-gameobjects">
+    The hierarchy that components live inside
+  </Card>
+</CardGroup>

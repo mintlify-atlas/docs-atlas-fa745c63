@@ -1,0 +1,128 @@
+{
+  "projectType": "framework",
+  "projectName": "s&box",
+  "projectDescription": "s&box is a modern game engine built on Valve's Source 2 and .NET, providing a component-based scene system, real-time networking, physics, rendering, and UI tooling for creating multiplayer games.",
+  "theme": "palm",
+  "primaryColor": "#3474ec",
+  "lightColor": "#94bcf4",
+  "darkColor": "#040404",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "getting-started/installation",
+              "getting-started/first-project",
+              "getting-started/building-from-source"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/scenes-and-gameobjects",
+              "concepts/components",
+              "concepts/component-lifecycle",
+              "concepts/prefabs-and-resources"
+            ]
+          },
+          {
+            "group": "Systems",
+            "pages": [
+              "systems/networking",
+              "systems/physics",
+              "systems/input",
+              "systems/rendering",
+              "systems/ui"
+            ]
+          },
+          {
+            "group": "Scripting",
+            "pages": [
+              "scripting/action-graphs",
+              "scripting/hotload",
+              "scripting/attributes-and-codegen",
+              "scripting/events"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/overview",
+              "contributing/guidelines"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Scene & GameObjects",
+            "pages": [
+              "api/scene",
+              "api/game-object",
+              "api/component",
+              "api/game-transform"
+            ]
+          },
+          {
+            "group": "Built-in Components",
+            "pages": [
+              "api/components/colliders-and-rigidbody",
+              "api/components/lights",
+              "api/components/camera",
+              "api/components/character-controller",
+              "api/components/ui-panels",
+              "api/components/navigation"
+            ]
+          },
+          {
+            "group": "Engine APIs",
+            "pages": [
+              "api/networking-rpc",
+              "api/physics-world",
+              "api/input",
+              "api/graphics"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Component-based scene system with GameObject hierarchy",
+    "Real-time multiplayer networking with RPC and sync vars",
+    "Full physics simulation with rigidbodies and colliders",
+    "HLSL-based rendering pipeline built on Source 2",
+    "HTML/CSS-powered UI with Razor panel support",
+    "Hot-reload of C# code without restarting the engine",
+    "Visual scripting via Action Graphs",
+    "VR support with tracked objects and hand components",
+    "Built-in navigation mesh and AI agent system",
+    "Steam integration for lobbies, sessions, and matchmaking"
+  ],
+  "publicApiSurface": [
+    "Component (base class for all game components)",
+    "GameObject (scene entity that holds components)",
+    "Scene (manages the active collection of GameObjects)",
+    "Game (static class for global engine state)",
+    "Rpc (static class for network remote procedure calls)",
+    "Sync / HostSync (attributes for networked properties)",
+    "NetworkObject (component marking an object as networked)",
+    "PhysicsWorld / PhysicsTraceBuilder (physics queries)",
+    "Input (static class for keyboard, mouse, gamepad)",
+    "Graphics / RenderAttributes (low-level rendering API)",
+    "CharacterController (built-in FPS/TPS movement component)",
+    "Rigidbody / Collider (physics body components)",
+    "CameraComponent (scene camera with post-processing)",
+    "PanelComponent / ScreenPanel / WorldPanel (UI components)",
+    "NavMeshAgent / NavMeshArea (navigation AI components)",
+    "GameObjectSystem (base for per-scene singleton systems)",
+    "ActionGraphResource (visual scripting graph resource)",
+    "Hotload (live C# hot-reload system)"
+  ]
+}
